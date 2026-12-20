@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">노력의 천재</string>
+    <string name="title_activity_main">노력의 천재</string>
+    <string name="package_name">com.cherry.nolyeok</string>
+    <string name="custom_url_scheme">com.cherry.nolyeok</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "appId": "com.cherry.nolyeok",
+  "appName": "노력의 천재",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false }
+}
