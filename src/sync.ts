@@ -14,7 +14,7 @@ const STATE = 'state.json'
 const API = 'https://www.googleapis.com/drive/v3'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
 
-export const CLIENT_ID_DEFAULT = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? ''
+export const CLIENT_ID_DEFAULT = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || '87365712307-287c547ubhvq3ntnbfho6lpvk6f021ia.apps.googleusercontent.com' // 웹용 OAuth 클라이언트 (공개돼도 되는 값)
 
 /* ---------- status store ---------- */
 type Status = { connected: boolean; busy: boolean; last?: number; error?: string; msg?: string; inboxImported?: string[] }
