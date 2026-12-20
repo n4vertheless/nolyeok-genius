@@ -131,7 +131,7 @@ export function DataPage({ folders, scope, back, go }: { folders: Folder[]; scop
               const id = await resolveTarget(f.name.replace(/\.\w+$/, ''))
               const r = await addCards(id, rows)
               return `${t('카드')} ${r.added}${t('장 추가')}` + (r.skipped ? `, ${t('중복')} ${r.skipped}${t('장 건너뜀')}` : '')
-            }))}>📊 {t('엑셀/CSV/JSON 파일')}</button>
+            }))}>📊 {t('엑셀/CSV/JSON/텍스트 파일')}</button>
           </div>
           <label>{t('붙여넣기 (Claude가 만든 JSON, 표, 탭 구분 모두 가능)')}
             <textarea rows={6} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'[{"q":"apple","a":"사과"}]\napple\t사과\n| apple | 사과 |'} />

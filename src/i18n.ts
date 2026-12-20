@@ -198,7 +198,7 @@ const en: Record<string, string> = {
   '출제 가능': 'Available', '문제를 보고 답을 떠올린 뒤, 정답을 확인하고 맞음/틀림을 직접 채점해.': 'Recall the answer, reveal it, then mark yourself right or wrong.', '시험 시작': 'Start exam', '모의고사': 'Mock exam', '제출': 'Submit', '답을 써봐': 'Type your answer', '정답 확인': 'Show answer', '틀림': 'Wrong', '맞음': 'Right',
   '틀린 카드 별을 하나씩 올렸어': 'Added one star to each wrong card', '맞은 카드 별을 하나씩 내렸어': 'Removed one star from each right card', '시험 결과': 'Result', '점': ' pts', '안 푼 문제': 'unanswered', '틀린 카드 별 +1': 'Wrong cards ★+1', '맞은 카드 별 -1': 'Right cards ★-1', '틀린 문제': 'Wrong answers', '틀린 문제가 없어!': 'No wrong answers!',
   '시간': 'h', '초': 's', '걸린 시간': 'Time taken', '문항당 평균': 'avg per question', '가장 오래 걸린 카드': 'Slowest cards',
-  'Inbox 가져오는 중': 'Importing from Inbox', '엑셀/CSV/JSON 파일': 'Excel/CSV/JSON file',
+  'Inbox 가져오는 중': 'Importing from Inbox', '엑셀/CSV/JSON/텍스트 파일': 'Excel/CSV/JSON file',
   '제일 빠른 방법: Claude에게 카드를 만들어서 구글 드라이브의 암기카드 Inbox 폴더에 저장해달라고 하면, 앱이 동기화할 때 알아서 가져와.': 'Fastest: ask Claude to make cards and save them to the Google Drive folder "암기카드 Inbox". The app imports them on the next sync.',
   '반복 알림': 'Repeat reminders', '간격': 'Interval', '30분마다': 'Every 30 min', '1시간마다': 'Every hour', '2시간마다': 'Every 2 hours', '3시간마다': 'Every 3 hours', '알림 받을 시간대': 'Active hours',
   'PC에서는 이 앱이 열려 있을 때만 알림이 와. 폰 앱은 닫혀 있어도 와.': 'On PC, notifications arrive only while the app is open. The phone app gets them even when closed.',

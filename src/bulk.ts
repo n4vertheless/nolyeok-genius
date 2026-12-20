@@ -10,6 +10,9 @@ export interface QA {
 
 /** Rows from an Excel/CSV file: column A question, column B answer, no header (a 문제/정답 header row is skipped). */
 export async function readSheet(file: Blob): Promise<QA[]> {
+  // 텍스트(탭 구분)는 직접 읽는다: 엑셀 파서는 1/2 같은 값을 날짜로 바꿔버림
+  const name = (file as File).name ?? ''
+  if (/\.(txt|tsv|text)$/i.test(name) || file.type === 'text/plain') return cleanRows(parseTsv((await file.text()).replace(/^\uFEFF/, '')))
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' })
   const ws = wb.Sheets[wb.SheetNames[0]]
   const rows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, blankrows: false, raw: false })
