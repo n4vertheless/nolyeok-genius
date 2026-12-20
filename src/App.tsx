@@ -9,7 +9,7 @@ import { ReviewPrefsPage } from './ReviewPrefsPage'
 import { saveImage } from './images'
 import { DrawPad, PlayButton, Recorder } from './media'
 import { listVoices, pitchPref, setVoicePref, speak, voicePref, type VoiceInfo, onSpeakingChange, speakingKey, stopSpeech, toggleSpeak } from './speech'
-import { syncNow, useSyncStatus } from './sync'
+import { connectDrive, syncNow, useSyncStatus } from './sync'
 import { t } from './i18n'
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
@@ -338,8 +338,8 @@ function Home({ folders, go, openDrawer, settings }: { folders: Folder[]; go: (v
         <img src={logoUrl} className="logo" alt="" /><h1 className="grow">{t('노력의 천재')}</h1>
         <button className="icon-btn" title={t('검색')} onClick={() => go({ name: 'deck', scope: 'all', search: true })}><Icon name="search" /></button>
         {sync.connected && (
-          <button className="sync-pill" title={sync.error ?? t('지금 동기화')} onClick={() => syncNow()}>
-            {sync.busy ? `⟳ ${t('동기화 중')}` : sync.error ? `⚠ ${t('동기화 오류')}` : `✓ ${t('동기화됨')}`}
+          <button className="sync-pill" title={sync.error ?? t('지금 동기화')} onClick={() => (sync.needLogin ? connectDrive().catch(() => {}) : syncNow())}>
+            {sync.busy ? `⟳ ${t('동기화 중')}` : sync.needLogin ? `↻ ${t('다시 로그인')}` : sync.error ? `⚠ ${t('동기화 오류')}` : `✓ ${t('동기화됨')}`}
           </button>
         )}
         <button className="icon-btn" onClick={() => setMenu('sort')} aria-label={t('정렬')}>⋮</button>

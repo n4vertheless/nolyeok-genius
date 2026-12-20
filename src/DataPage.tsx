@@ -78,7 +78,11 @@ export function DataPage({ folders, scope, back, go }: { folders: Folder[]; scop
         ) : sync.connected ? (
           <div className="btns">
             <span className="grow">{sync.busy ? sync.msg ?? t('동기화 중') : sync.error ? `⚠ ${sync.error}` : sync.last ? `${t('마지막 동기화')} ${new Date(sync.last).toLocaleTimeString()}` : t('연결됨')}</span>
-            <button onClick={() => syncNow()}>{t('지금 동기화')}</button>
+            {sync.needLogin ? (
+              <button className="primary" onClick={() => run(async () => { await connectDrive(); return t('연결됐어') })}>{t('다시 로그인')}</button>
+            ) : (
+              <button onClick={() => syncNow()}>{t('지금 동기화')}</button>
+            )}
             <button onClick={() => disconnectDrive()}>{t('연결 해제')}</button>
           </div>
         ) : (

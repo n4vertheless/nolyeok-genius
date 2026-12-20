@@ -27,6 +27,7 @@ const en: Record<string, string> = {
   '구글 드라이브 동기화': 'Google Drive sync',
   '구글 드라이브 연결': 'Connect Google Drive',
   '구글 로그인 스크립트를 못 불러왔어': 'Could not load Google sign-in',
+  '다시 로그인': 'Sign in again',
   '구글 로그인이 만료됐어. 다시 연결해줘': 'Google sign-in expired. Please connect again',
   '구글 로그인이 필요해': 'Google sign-in needed',
   '구글 클라이언트 ID': 'Google client ID',

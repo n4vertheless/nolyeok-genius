@@ -17,7 +17,7 @@ const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
 export const CLIENT_ID_DEFAULT = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || '87365712307-287c547ubhvq3ntnbfho6lpvk6f021ia.apps.googleusercontent.com' // 웹용 OAuth 클라이언트 (공개돼도 되는 값)
 
 /* ---------- status store ---------- */
-type Status = { connected: boolean; busy: boolean; last?: number; error?: string; msg?: string; inboxImported?: string[] }
+type Status = { connected: boolean; busy: boolean; last?: number; error?: string; needLogin?: boolean; msg?: string; inboxImported?: string[] }
 let status: Status = { connected: false, busy: false }
 const listeners = new Set<(s: Status) => void>()
 function setStatus(p: Partial<Status>) {
@@ -78,6 +78,7 @@ async function getToken(interactive: boolean): Promise<string | null> {
       client_id: clientId,
       scope: SCOPE,
       prompt: interactive ? '' : 'none',
+      login_hint: localStorage.getItem('googleHint') ?? undefined,
       callback: (r: any) => {
         if (r.error) return interactive ? reject(new Error(r.error)) : resolve(null)
         token = { value: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }
@@ -95,6 +96,7 @@ async function api(path: string, init: RequestInit = {}, base = API): Promise<Re
   const r = await fetch(base + path, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${tok}` } })
   if (r.status === 401) {
     token = null
+    setStatus({ needLogin: true })
     throw new Error(t('구글 로그인이 만료됐어. 다시 연결해줘'))
   }
   if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 200)}`)
@@ -156,8 +158,14 @@ function mergeList<T extends { id: string; updatedAt: number }>(a: T[], b: T[]):
 let running: Promise<void> | null = null
 
 export async function connectDrive() {
+  token = null
   await getToken(true)
   await setSetting('driveConnected', true)
+  if (!window.NativeAuth)
+    api('/about?fields=user(emailAddress)')
+      .then((r) => r.json())
+      .then((j) => j?.user?.emailAddress && localStorage.setItem('googleHint', j.user.emailAddress))
+      .catch(() => {})
   setStatus({ connected: true, error: undefined })
   await syncNow()
 }
@@ -178,10 +186,13 @@ export function syncNow(): Promise<void> {
 
 async function doSync() {
   if (!(await getSetting('driveConnected', false))) return
-  setStatus({ busy: true, connected: true, error: undefined, msg: t('동기화 중') })
+  setStatus({ busy: true, connected: true, error: undefined, needLogin: false, msg: t('동기화 중') })
   try {
     const tok = await getToken(false)
-    if (!tok) throw new Error(t('구글 로그인이 필요해'))
+    if (!tok) {
+      setStatus({ needLogin: true })
+      throw new Error(t('구글 로그인이 만료됐어. 다시 연결해줘'))
+    }
     const files = await listAll()
     const stateFile = files.find((f) => f.name === STATE)
     const lastRemote = await getSetting('lastRemoteModified', '')
