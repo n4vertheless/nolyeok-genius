@@ -92,6 +92,9 @@ export async function addCards(folderId: string, items: QA[], skipDuplicates = t
     seen.add(key)
     const c = newCard(folderId, it.q, it.a, seq++)
     if (idPrefix) c.id = `${idPrefix}-${rows.length + skipped}`
+    // 붙여넣은 JSON에 별 개수가 있으면 같이 넣는다
+    const st = Math.max(0, Math.min(5, Math.round(Number((it as { stars?: number }).stars) || 0)))
+    if (st) { c.starLevel = st; c.starred = true }
     rows.push(c)
   }
   await db.cards.bulkPut(rows)
