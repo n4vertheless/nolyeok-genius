@@ -5,6 +5,7 @@ import { db, newCard, newFolder, type Card } from './db'
 export interface QA {
   q: string
   a: string
+  stars?: number
 }
 
 /** Rows from an Excel/CSV file: column A question, column B answer, no header (a 문제/정답 header row is skipped). */
@@ -15,8 +16,42 @@ export async function readSheet(file: Blob): Promise<QA[]> {
   return cleanRows(rows.map((r) => [String(r[0] ?? ''), String(r[1] ?? '')]))
 }
 
+/** 탭 구분 텍스트. 큰따옴표로 감싼 칸은 줄바꿈·탭을 포함할 수 있다 (엑셀 복사 형식). */
+function parseTsv(text: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = [], cell = '', i = 0, quoted = false
+  while (i < text.length) {
+    const ch = text[i]
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 2; continue }
+      if (ch === '"') { quoted = false; i++; continue }
+      cell += ch; i++; continue
+    }
+    if (ch === '"' && cell === '') { quoted = true; i++; continue }
+    if (ch === '\t') { row.push(cell); cell = ''; i++; continue }
+    if (ch === '\n' || ch === '\r') {
+      row.push(cell); cell = ''
+      if (row.some((c) => c.trim())) rows.push(row)
+      row = []
+      i += ch === '\r' && text[i + 1] === '\n' ? 2 : 1
+      continue
+    }
+    cell += ch; i++
+  }
+  row.push(cell)
+  if (row.some((c) => c.trim())) rows.push(row)
+  return rows
+}
+
 function cleanRows(rows: string[][]): QA[] {
-  const out = rows.map(([q, a]) => ({ q: (q ?? '').trim(), a: (a ?? '').trim() })).filter((r) => r.q || r.a)
+  // 문제 앞에 붙은 ★ 개수는 별 개수로 바꾼다 (예: "★★ Which ..." → 별 2개)
+  const out = rows.map(([q, a]) => {
+    let qq = (q ?? '').trim()
+    const m = /^(★+)\s*/.exec(qq)
+    const stars = m ? Math.min(5, m[1].length) : 0
+    if (m) qq = qq.slice(m[0].length)
+    return { q: qq, a: (a ?? '').trim(), ...(stars ? { stars } : {}) }
+  }).filter((r) => r.q || r.a)
   if (out.length && /^(문제|question|q|front|앞면?)$/i.test(out[0].q) && /^(정답|답|answer|a|back|뒷면?)$/i.test(out[0].a)) out.shift()
   return out
 }
@@ -59,8 +94,8 @@ export function parsePasted(text: string): QA[] {
   }
   if (t.includes('\t')) {
     // TSV; quoted cells may contain newlines
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(XLSX.read(t, { type: 'string', FS: '\t' } as XLSX.ParsingOptions).Sheets.Sheet1, { header: 1, blankrows: false, raw: false })
-    return cleanRows(rows.map((r) => [String(r[0] ?? ''), String(r[1] ?? '')]))
+    // 직접 파싱: 엑셀 파서는 1/2 같은 값을 날짜로 바꿔버려서 쓰지 않는다
+    return cleanRows(parseTsv(t))
   }
   for (const sep of ['::', ' | ', ' - ', ' = ', ':']) {
     if (lines.filter((l) => l.includes(sep)).length >= Math.max(1, lines.length * 0.6)) {
