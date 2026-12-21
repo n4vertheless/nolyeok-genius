@@ -8,7 +8,7 @@ import { ListenPage } from './Listen'
 import { ReviewPrefsPage } from './ReviewPrefsPage'
 import { saveImage } from './images'
 import { DrawPad, PlayButton, Recorder } from './media'
-import { listVoices, pitchPref, setVoicePref, speak, voicePref, type VoiceInfo, onSpeakingChange, speakingKey, stopSpeech, toggleSpeak } from './speech'
+import { lastError as ttsError, listVoices, pitchPref, setVoicePref, speak, voicePref, type VoiceInfo, onSpeakingChange, speakingKey, stopSpeech, toggleSpeak } from './speech'
 import { connectDrive, syncNow, useSyncStatus } from './sync'
 import { t } from './i18n'
 import { Capacitor } from '@capacitor/core'
@@ -1053,17 +1053,19 @@ function VoiceSettings() {
   const [voices, setVoices] = useState<VoiceInfo[] | null>(null)
   const [, force] = useState(0)
   const [pitch, setPitch] = useState(pitchPref())
+  const [err, setErr] = useState('')
+  const test = (s: string) => void speak(s).then(() => setErr(ttsError))
   useEffect(() => { void listVoices(true).then(setVoices) }, [])
   const row = (base: 'en' | 'ko', label: string, sample: string) => {
     const list = (voices ?? []).filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(base)).sort((a, b) => a.lang.localeCompare(b.lang) || Number(a.local) - Number(b.local) || a.name.localeCompare(b.name))
     return (
       <div className="setting">
         <div className="grow"><div>{label}</div><small className="muted">{list.length ? `${list.length}${t('개 목소리')}` : t('목소리 불러오는 중')}</small></div>
-        <select value={voicePref(base)} onChange={(e) => { setVoicePref(base, e.target.value); force((x) => x + 1); void speak(sample) }}>
+        <select value={voicePref(base)} onChange={(e) => { setVoicePref(base, e.target.value); force((x) => x + 1); test(sample) }}>
           <option value="">{t('기본')}</option>
           {list.map((v) => <option key={v.name + v.idx} value={v.name}>{voiceLabel(v)}</option>)}
         </select>
-        <button className="icon-btn sm" onClick={() => speak(sample)} title={t('미리 듣기')}>▶</button>
+        <button className="icon-btn sm" onClick={() => test(sample)} title={t('미리 듣기')}>▶</button>
       </div>
     )
   }
@@ -1075,6 +1077,7 @@ function VoiceSettings() {
         <div className="grow"><div>{t('목소리 높낮이')}</div><small className="muted">{pitch.toFixed(2)}</small></div>
         <input type="range" min={0.7} max={1.4} step={0.05} value={pitch} onChange={(e) => { setPitch(+e.target.value); localStorage.setItem('voice:pitch', e.target.value) }} onPointerUp={() => speak('Hello! 안녕하세요.')} />
       </div>
+      {err && <p className="notice small">{t('읽기 오류')}: {err}</p>}
       <p className="muted small pad">{t('목소리 안내')}</p>
     </>
   )

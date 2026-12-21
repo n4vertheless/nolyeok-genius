@@ -84,6 +84,7 @@ export function ReviewPrefsPage({ kind, folders, back }: { kind: 'lock' | 'notif
         {kind === 'lock' && (
           <>
             <div className="setting"><div className="grow">{t('정답 표시')}</div>{sel('hideAnswer', [[true, t('가리기')], [false, t('보이기')]])}</div>
+            <div className="setting"><div className="grow">{t('아래 버튼')}</div>{sel('buttons', [['grade', t('다시 공부 / 외웠어')], ['nav', t('이전 / 다음만')]])}</div>
             <div className="setting"><div className="grow">{t('카드 순서')}</div>{sel('order', [['random', t('랜덤')], ['sequential', t('순서대로')]])}</div>
             <div className="setting"><div className="grow">{t('문제/정답 바꾸기')}</div>{sel('swap', [['default', t('기본')], ['swap', t('바꾸기')], ['random', t('랜덤')]])}</div>
             <div className="setting"><div className="grow">{t('배경색')}</div><input type="color" value={p.background} onChange={(e) => set({ background: e.target.value })} /></div>

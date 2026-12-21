@@ -34,6 +34,8 @@ export function splitByLanguage(text: string): Run[] {
 }
 
 let token = 0
+/** 마지막 읽기 실패 이유 (설정 화면에서 보여줌) */
+export let lastError = ''
 
 // 목소리 고르기: 언어(en/ko)별로 고른 목소리 이름을 저장해 두고 읽을 때 쓴다
 export interface VoiceInfo { name: string; lang: string; local: boolean; idx: number }
@@ -98,7 +100,16 @@ export async function speak(...parts: string[]) {
     for (const r of runs) {
       if (my !== token) return // a newer speak() started or it was stopped
       const v = pickVoice(r.lang)
-      await TextToSpeech.speak({ text: r.text, lang: v?.lang ?? r.lang, rate, pitch, ...(v ? { voice: v.idx } : {}) }).catch(() => {})
+      // 고른 목소리가 안 되면(설치 안 됨 등) 기본 목소리로, 그것도 안 되면 언어 지정 없이 다시 시도
+      const tries = [
+        ...(v ? [{ text: r.text, lang: v.lang, rate, pitch, voice: v.idx }] : []),
+        { text: r.text, lang: r.lang, rate, pitch },
+        { text: r.text, rate, pitch },
+      ]
+      for (const o of tries) {
+        if (my !== token) return
+        try { await TextToSpeech.speak(o); lastError = ''; break } catch (e) { lastError = String((e as Error)?.message ?? e) }
+      }
     }
     done()
     return

@@ -165,14 +165,27 @@ public class LockActivity extends Activity {
         });
 
         LinearLayout btns = new LinearLayout(this);
-        Button again = button(ReviewStore.tr("다시 공부", "Study again"), 0xFFEF5350, light);
-        again.setOnClickListener(v -> goNext());
-        Button learned = button(ReviewStore.tr("외웠어", "Learned"), fg, light);
-        learned.setOnClickListener(v -> { ReviewStore.addAction(this, card.id, true, null); goNext(); });
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(56), 1);
         bp.setMargins(dp(4), 0, dp(4), 0);
-        btns.addView(again, bp);
-        btns.addView(learned, bp);
+        if ("nav".equals(prefs.optString("buttons", "grade"))) {
+            // 넘기기 모드: 외웠어 버튼 없이 이전 / 다음만 크게
+            prevBtn.setVisibility(View.GONE);
+            nextBtn.setVisibility(View.GONE);
+            Button bigPrev = button("‹ " + ReviewStore.tr("이전", "Prev"), fg, light);
+            bigPrev.setOnClickListener(v -> goPrev());
+            Button bigNext = button(ReviewStore.tr("다음", "Next") + " ›", fg, light);
+            bigNext.setOnClickListener(v -> goNext());
+            btns.addView(bigPrev, bp);
+            btns.addView(bigNext, bp);
+            prevBtn = bigPrev;
+        } else {
+            Button again = button(ReviewStore.tr("다시 공부", "Study again"), 0xFFEF5350, light);
+            again.setOnClickListener(v -> goNext());
+            Button learned = button(ReviewStore.tr("외웠어", "Learned"), fg, light);
+            learned.setOnClickListener(v -> { ReviewStore.addAction(this, card.id, true, null); goNext(); });
+            btns.addView(again, bp);
+            btns.addView(learned, bp);
+        }
         root.addView(btns);
         setContentView(root);
         if (!goNextCard()) finish();

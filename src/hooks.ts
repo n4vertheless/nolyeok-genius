@@ -56,6 +56,7 @@ export interface ReviewPrefs {
   pool: 'learning' | 'learned' | 'both'
   starredOnly: boolean
   hideAnswer: boolean
+  buttons?: 'grade' | 'nav' // 잠금화면 아래 버튼: 다시 공부/외웠어 또는 이전/다음
   order: 'random' | 'sequential'
   swap: 'default' | 'swap' | 'random'
   background: string
@@ -73,6 +74,7 @@ export const DEFAULT_LOCK: ReviewPrefs = {
   pool: 'learning',
   starredOnly: false,
   hideAnswer: true,
+  buttons: 'grade',
   order: 'random',
   swap: 'default',
   background: '#1f1f1f',
