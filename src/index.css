@@ -211,3 +211,5 @@ mark.hl { background: linear-gradient(transparent 12%, #ffe066 12%, #ffe066 92%,
 .pick-actions { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) }
 .pick-actions button { flex-direction: row; font-size: 15px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface) }
 .pick-actions button.primary { background: var(--accent, #1a2a8c); color: #fff; border-color: transparent }
+
+.drill-badge { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #fff1e0; color: #c25e00; font-size: .85em; font-weight: 600 }

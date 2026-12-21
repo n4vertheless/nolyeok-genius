@@ -28,7 +28,7 @@ type View =
   | { name: 'notify' }
   | { name: 'data'; scope?: Scope }
   | { name: 'print'; scope: Scope }
-  | { name: 'examSetup'; scope: Scope }
+  | { name: 'examSetup'; scope: Scope; drill?: boolean }
   | { name: 'listen'; scope: Scope }
   | { name: 'exam'; opts: ExamOpts }
   | { name: 'archive' }
@@ -115,7 +115,7 @@ export default function App() {
       {view.name === 'lock' && <ReviewPrefsPage kind="lock" folders={folders} back={() => history.back()} />}
       {view.name === 'notify' && <ReviewPrefsPage kind="notify" folders={folders} back={() => history.back()} />}
       {view.name === 'data' && <DataPage folders={folders} scope={view.scope} back={() => history.back()} go={go} />}
-      {view.name === 'examSetup' && <ExamSetup scope={view.scope} folders={folders} back={() => history.back()} start={(o) => setView({ name: 'exam', opts: o })} />}
+      {view.name === 'examSetup' && <ExamSetup key={String(view.drill)} drill={view.drill} scope={view.scope} folders={folders} back={() => history.back()} start={(o) => setView({ name: 'exam', opts: o })} />}
       {view.name === 'listen' && <ListenPage scope={view.scope} folders={folders} back={() => history.back()} />}
       {view.name === 'exam' && <Exam opts={view.opts} folders={folders} back={() => history.back()} />}
       {view.name === 'archive' && <ArchivePage folders={folders} back={() => history.back()} go={go} />}
@@ -415,6 +415,7 @@ function FolderMenu({ f, folders, close, go }: { f: Folder; folders: Folder[]; c
       {f.isCollection && <SheetItem icon="📁" label={t('이 컬렉션에 새 컬렉션')} onClick={async () => { const n = prompt('컬렉션 이름'); if (n) await db.folders.put(newFolder(n, true, f.id)); close() }} />}
       {f.isCollection && <SheetItem icon="▶" label={t('전체 카드 보기·공부')} onClick={() => { close(); go({ name: 'deck', scope: f.id }) }} />}
       <SheetItem icon="📝" label={t('모의고사')} onClick={() => { close(); go({ name: 'examSetup', scope: f.id }) }} />
+      <SheetItem icon="🎯" label={t('집중훈련 (다 외울 때까지)')} onClick={() => { close(); go({ name: 'examSetup', scope: f.id, drill: true }) }} />
       <SheetItem icon="🎧" label={t('듣기 (틀어두고 듣기)')} onClick={() => { close(); go({ name: 'listen', scope: f.id }) }} />
       <SheetItem icon="✎" label={t('이름 바꾸기')} onClick={async () => { const n = prompt('새 이름', f.name); if (n) await db.folders.update(f.id, { name: n, updatedAt: Date.now() }); close() }} />
       <SheetItem icon="↑" label={t('위로')} onClick={() => move(-1)} />

@@ -43,6 +43,26 @@ const en: Record<string, string> = {
   '모두': 'all',
   '보낼까?': 'move?',
   '취소': 'Cancel',
+  '집중훈련': 'Drill',
+  '방식': 'Mode',
+  '훈련 시작': 'Start drill',
+  '회독': ' round',
+  '번째 보는 중': ' time seeing this',
+  '완료': 'Done',
+  '다시 암기': 'Again',
+  '암기 완료': 'Got it',
+  '집중훈련 결과': 'Drill result',
+  '한 번에 완료': 'First try',
+  '다시 본 카드': 'Repeated',
+  '남은 카드': 'Left',
+  '다시 본 카드 별 +1': 'Repeated cards star +1',
+  '여러 번 본 카드 별을 하나씩 올렸어': 'Raised stars on repeated cards',
+  '여러 번 본 카드': 'Cards seen more than once',
+  '번 봄': ' times',
+  '미완료': 'not done',
+  '전부 한 번에 외웠어!': 'All on the first try!',
+  '집중훈련 (다 외울 때까지)': 'Drill (until all learned)',
+  '집중훈련 안내': 'Like a mock exam, but cards you mark Again come back after each round, until every card is Got it. The learned status of your cards does not change.',
   '다시 로그인': 'Sign in again',
   '구글 로그인이 만료됐어. 다시 연결해줘': 'Google sign-in expired. Please connect again',
   '구글 로그인이 필요해': 'Google sign-in needed',
@@ -250,7 +270,7 @@ function pickLang(): 'ko' | 'en' {
 export const lang = pickLang()
 document.documentElement.lang = lang
 
-const ko: Record<string, string> = { '삭제 확인': "'{name}'과 카드 {n}장을 삭제할까?", '선택됨': '{k}개 선택', '듣기 안내': '카드마다 띵 소리 → 문제 → 생각할 시간 → 정답 → 쉬는 시간 순서로 읽어줘. 재생 중엔 화면이 꺼지지 않아. 앱은 켜 둔 채로 써 줘.', '목소리 안내': '목소리는 폰의 음성 엔진에서 가져와. 갤럭시는 설정 › 일반 › 텍스트 음성 변환(TTS) › 기본 엔진을 Google 음성 인식 및 합성으로 바꾸고 음성 데이터를 설치하면 훨씬 자연스러운 목소리가 많이 생겨. 온라인 표시가 붙은 목소리가 더 자연스럽지만 인터넷이 필요해.', '알림 권한 꺼짐': '이 앱의 알림이 꺼져 있어. 방금 열린 설정 화면에서 알림 허용을 켜고 다시 눌러줘.', '알림 카드 없음': '알림으로 보낼 카드가 없어. 덱 선택이랑 아래 조건(외우는 중만, 별표만 등)을 확인해줘.', '알림 오류': '알림 오류:', '테스트 알림 보냄': '보냈어. 알림창을 내려서 확인해봐.', '여러 개 삭제 확인': '폴더 {k}개와 카드 {n}장을 삭제할까?', '보관함 설명 학기': '보관함에 넣은 덱은 지워지지 않고 홈, 모든 카드, 공부, 잠금화면, 알림에서만 빠져. 학기별 폴더로 묶어 두고 언제든 꺼낼 수 있어. 꺼내면 원래 있던 자리로 돌아가.' }
+const ko: Record<string, string> = { '집중훈련 안내': '모의고사처럼 풀되, 다시 암기를 누른 카드는 한 회독이 끝난 뒤 다시 나와. 전부 암기 완료할 때까지 계속돼. 여기서 누른 암기 완료는 카드의 원래 외움 상태를 바꾸지 않아.', '삭제 확인': "'{name}'과 카드 {n}장을 삭제할까?", '선택됨': '{k}개 선택', '듣기 안내': '카드마다 띵 소리 → 문제 → 생각할 시간 → 정답 → 쉬는 시간 순서로 읽어줘. 재생 중엔 화면이 꺼지지 않아. 앱은 켜 둔 채로 써 줘.', '목소리 안내': '목소리는 폰의 음성 엔진에서 가져와. 갤럭시는 설정 › 일반 › 텍스트 음성 변환(TTS) › 기본 엔진을 Google 음성 인식 및 합성으로 바꾸고 음성 데이터를 설치하면 훨씬 자연스러운 목소리가 많이 생겨. 온라인 표시가 붙은 목소리가 더 자연스럽지만 인터넷이 필요해.', '알림 권한 꺼짐': '이 앱의 알림이 꺼져 있어. 방금 열린 설정 화면에서 알림 허용을 켜고 다시 눌러줘.', '알림 카드 없음': '알림으로 보낼 카드가 없어. 덱 선택이랑 아래 조건(외우는 중만, 별표만 등)을 확인해줘.', '알림 오류': '알림 오류:', '테스트 알림 보냄': '보냈어. 알림창을 내려서 확인해봐.', '여러 개 삭제 확인': '폴더 {k}개와 카드 {n}장을 삭제할까?', '보관함 설명 학기': '보관함에 넣은 덱은 지워지지 않고 홈, 모든 카드, 공부, 잠금화면, 알림에서만 빠져. 학기별 폴더로 묶어 두고 언제든 꺼낼 수 있어. 꺼내면 원래 있던 자리로 돌아가.' }
 
 export function t(key: string, vars?: Record<string, string | number>): string {
   let s = (lang === 'en' ? en[key] : ko[key]) ?? key
