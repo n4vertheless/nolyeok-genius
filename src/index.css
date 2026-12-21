@@ -188,7 +188,9 @@ mark.hl { background: linear-gradient(transparent 12%, #ffe066 12%, #ffe066 92%,
 
 /* 공부: 좌우로 밀어서 넘기기 */
 .swipe-card { position: relative; flex: 1; display: flex; flex-direction: column; background: var(--surface); touch-action: pan-y; will-change: transform }
-.swipe-card.rest, .swipe-card.fly { transition: transform .2s ease-out }
+.swipe-card.rest { transition: transform .22s ease-out }
+.swipe-card.fly { transition: transform .18s ease-in }
+.swipe-card.enter { transition: none }
 .swipe-label { position: absolute; top: 14px; z-index: 2; padding: 4px 12px; border: 3px solid; border-radius: 10px; font-weight: 800; font-size: 1.2em; pointer-events: none; background: var(--surface) }
 .swipe-label.known { left: 16px; color: #3b5bdb; transform: rotate(-12deg) }
 .swipe-label.again { right: 16px; color: #e5484d; transform: rotate(12deg) }

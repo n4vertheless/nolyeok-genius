@@ -915,6 +915,7 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
   // 틴더처럼 좌우로 밀기: 왼쪽 = 다시 공부, 오른쪽 = 외웠어
   const [dx, setDx] = useState(0)
   const [fly, setFly] = useState(0)
+  const [enter, setEnter] = useState(0) // 새 카드가 들어오는 쪽 (1 = 오른쪽, -1 = 왼쪽)
   const drag = useRef<{ x: number; y: number; on: boolean; id: number } | null>(null)
   const swiped = useRef(false)
   // 지나간 카드 기록 (오른쪽으로 밀면 되돌아감)
@@ -995,8 +996,8 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
             )}
           </div>
           <div
-            className={`swipe-card ${fly ? 'fly' : dx ? '' : 'rest'}`}
-            style={{ transform: `translateX(${fly ? fly * 120 : (dx / window.innerWidth) * 100}vw) rotate(${(fly ? fly * 120 : (dx / window.innerWidth) * 100) / 14}deg)` }}
+            className={`swipe-card ${enter ? 'enter' : fly ? 'fly' : dx ? '' : 'rest'}`}
+            style={{ transform: enter ? `translateX(${enter * 105}vw)` : `translateX(${fly ? fly * 120 : (dx / window.innerWidth) * 100}vw) rotate(${(fly ? fly * 120 : (dx / window.innerWidth) * 100) / 14}deg)` }}
             onPointerDown={(e) => {
               if (fly || (e.target as HTMLElement).closest('button, .zoom, a')) return
               drag.current = { x: e.clientX, y: e.clientY, on: false, id: e.pointerId }
@@ -1025,14 +1026,19 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
               const dir = mx > 0 ? 1 : -1
               if (Math.abs(mx) < limit || (dir > 0 && !hist.length)) { setDx(0); return }
               setFly(dir)
-              setTimeout(() => { if (dir > 0) prev(); else next(false); setFly(0); setDx(0) }, 200)
+              setTimeout(() => {
+                if (dir > 0) prev(); else next(false)
+                // 다음 카드는 반대쪽에서 들어온다
+                setFly(0); setDx(0); setEnter(-dir)
+                requestAnimationFrame(() => requestAnimationFrame(() => setEnter(0)))
+              }, 180)
             }}
             onPointerCancel={() => { drag.current = null; setDx(0) }}
             onClickCapture={(e) => { if (swiped.current) { e.stopPropagation(); e.preventDefault() } }}
           >
-          {(dx || fly) ? (
+          {(dx || fly) && !enter ? (
             <div className={`swipe-label ${(fly || dx) > 0 ? 'known' : 'again'}`} style={{ opacity: fly ? 1 : Math.min(1, Math.abs(dx) / 110) * ((fly || dx) > 0 && !hist.length ? 0.3 : 1) }}>
-              {(fly || dx) > 0 ? (hist.length ? `‹ ${t('이전 카드')}` : t('처음 카드')) : `${t('다시 공부')} ›`}
+              {(fly || dx) > 0 ? (hist.length ? `${t('이전 카드')} ›` : t('처음 카드')) : `‹ ${t('다시 공부')}`}
             </div>
           ) : null}
           <div className="study-q">
