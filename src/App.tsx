@@ -917,6 +917,8 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
   const [fly, setFly] = useState(0)
   const drag = useRef<{ x: number; y: number; on: boolean; id: number } | null>(null)
   const swiped = useRef(false)
+  // 지나간 카드 기록 (오른쪽으로 밀면 되돌아감)
+  const [hist, setHist] = useState<{ item: { id: string; swap: boolean }; known: boolean | null }[]>([])
   useEffect(() => {
     if (cards && queue === null) {
       let list = cards.filter((c) => (opts.status === 'all' || (opts.status === 'learned') === c.finished) && c.starLevel >= opts.starMin)
@@ -939,7 +941,7 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
     const t = setInterval(() => setLeft((l) => {
       if (l <= 1) {
         clearInterval(t)
-        setQueue((qq) => qq!.slice(1))
+        setQueue((qq) => { if (qq?.[0]) setHist((h) => [...h.slice(-99), { item: qq[0], known: null }]); return qq!.slice(1) })
         setRevealed(opts.answer === 'show')
         return 0
       }
@@ -952,8 +954,18 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
     if (!cur) return
     if (known !== cur.finished) db.cards.update(cur.id, { finished: known, updatedAt: Date.now() })
     setDone((d) => (known ? { ...d, known: d.known + 1 } : { ...d, again: d.again + 1 }))
+    setHist((h) => [...h.slice(-99), { item: queue[0], known }])
     setQueue((qq) => qq!.slice(1))
     setRevealed(opts.answer === 'show')
+  }
+  const prev = () => {
+    const last = hist[hist.length - 1]
+    if (!last) return false
+    setHist(hist.slice(0, -1))
+    if (last.known !== null) setDone((d) => (last.known ? { ...d, known: d.known - 1 } : { ...d, again: d.again - 1 }))
+    setQueue((qq) => [last.item, ...(qq ?? [])])
+    setRevealed(opts.answer === 'show')
+    return true
   }
   const sw = queue[0]?.swap
   const pos = total - queue.length + 1
@@ -1010,17 +1022,17 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
               setTimeout(() => (swiped.current = false), 50)
               const mx = e.clientX - d.x
               const limit = Math.min(110, window.innerWidth * 0.28)
-              if (Math.abs(mx) < limit) { setDx(0); return }
               const dir = mx > 0 ? 1 : -1
+              if (Math.abs(mx) < limit || (dir > 0 && !hist.length)) { setDx(0); return }
               setFly(dir)
-              setTimeout(() => { next(dir > 0); setFly(0); setDx(0) }, 200)
+              setTimeout(() => { if (dir > 0) prev(); else next(false); setFly(0); setDx(0) }, 200)
             }}
             onPointerCancel={() => { drag.current = null; setDx(0) }}
             onClickCapture={(e) => { if (swiped.current) { e.stopPropagation(); e.preventDefault() } }}
           >
           {(dx || fly) ? (
-            <div className={`swipe-label ${(fly || dx) > 0 ? 'known' : 'again'}`} style={{ opacity: fly ? 1 : Math.min(1, Math.abs(dx) / 110) }}>
-              {(fly || dx) > 0 ? t('외웠어') : t('다시 공부')}
+            <div className={`swipe-label ${(fly || dx) > 0 ? 'known' : 'again'}`} style={{ opacity: fly ? 1 : Math.min(1, Math.abs(dx) / 110) * ((fly || dx) > 0 && !hist.length ? 0.3 : 1) }}>
+              {(fly || dx) > 0 ? (hist.length ? `‹ ${t('이전 카드')}` : t('처음 카드')) : `${t('다시 공부')} ›`}
             </div>
           ) : null}
           <div className="study-q">
@@ -1039,6 +1051,7 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
           </div>
           </div>
           <div className="study-btns">
+            <button className="prev-btn" disabled={!hist.length} onClick={prev} title={t('이전 카드')}>‹</button>
             <button className="again" onClick={() => next(false)}>{t('다시 공부')}</button>
             <button className="known" onClick={() => next(true)}>{t('외웠어')}</button>
           </div>

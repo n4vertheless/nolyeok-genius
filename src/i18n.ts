@@ -35,6 +35,8 @@ const en: Record<string, string> = {
   '다시 공부 / 외웠어': 'Study again / Learned',
   '이전 / 다음만': 'Prev / Next only',
   '읽기 오류': 'Speech error',
+  '이전 카드': 'Previous card',
+  '처음 카드': 'First card',
   '다시 로그인': 'Sign in again',
   '구글 로그인이 만료됐어. 다시 연결해줘': 'Google sign-in expired. Please connect again',
   '구글 로그인이 필요해': 'Google sign-in needed',
