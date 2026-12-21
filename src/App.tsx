@@ -645,6 +645,16 @@ function DeckPage({ scope, folders, go, back, settings, search }: { search?: boo
 
   const learning = cards?.filter((c) => !c.finished).length ?? 0
   const learned = (cards?.length ?? 0) - learning
+  // 외움/외우는 중 칸에서 여러 장 골라서 반대쪽으로 보내기
+  const [pick, setPick] = useState<Set<string> | null>(null)
+  useEffect(() => setPick(null), [filter])
+  const moveTo = async (finished: boolean, ids: string[]) => {
+    if (!ids.length) return
+    const now = Date.now()
+    await db.cards.where('id').anyOf(ids).modify({ finished, updatedAt: now })
+    setPick(null)
+  }
+  const target = filter === 'learned' ? t('외우는 중으로') : t('외움으로')
 
   return (
     <>
@@ -668,28 +678,46 @@ function DeckPage({ scope, folders, go, back, settings, search }: { search?: boo
         </select>
         <button className="primary" disabled={!shown.length} onClick={() => go({ name: 'studySetup', scope, filter, starMin })}>{t('▶ 공부')}</button>
       </div>
-      <main className="cards" ref={listRef}>
+      {filter !== 'all' && shown.length > 0 && !pick && (
+        <div className="bulk-bar">
+          <button onClick={() => setPick(new Set())}>{t('골라서 보내기')}</button>
+          <button onClick={() => confirm(`${shown.length}${t('장')} ${t('모두')} ${target} ${t('보낼까?')}`) && moveTo(filter !== 'learned', shown.map((c) => c.id))}>
+            {t('전부')} {target} ({shown.length})
+          </button>
+        </div>
+      )}
+      <main className={`cards ${pick ? 'picking' : ''}`} ref={listRef}>
         {cards === undefined && <p className="empty">{t('불러오는 중…')}</p>}
         {shown.slice(0, limit).map((c, i) => (
-          <CardItem key={c.id} c={c} n={i + 1} settings={settings} hl={q.trim()} showAnswer={showAll || !!q.trim()} folders={folders} showDeck={!isDeck} onEdit={() => setEditing(c)} />
+          <CardItem key={c.id} c={c} n={i + 1} settings={settings} hl={q.trim()} showAnswer={showAll || !!q.trim()} folders={folders} showDeck={!isDeck} onEdit={() => setEditing(c)}
+            picked={pick ? pick.has(c.id) : undefined}
+            onPick={() => setPick((p) => { const n = new Set(p); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })} />
         ))}
         {cards && !shown.length && <p className="empty">{t('카드가 없어.')}</p>}
       </main>
-      {isDeck && <button className="fab" onClick={() => setEditing('new')} aria-label={t('카드 추가')}><span className="plus" /></button>}
+      {pick ? (
+        <div className="sel-actions pick-actions">
+          <button data-back onClick={() => setPick(null)}>{t('취소')}</button>
+          <button onClick={() => setPick(pick.size === shown.length ? new Set() : new Set(shown.map((c) => c.id)))}>{pick.size === shown.length ? t('전체 해제') : t('전체 선택')}</button>
+          <button className="primary" disabled={!pick.size} onClick={() => moveTo(filter !== 'learned', [...pick])}>{pick.size}{t('장')} {target}</button>
+        </div>
+      ) : isDeck && <button className="fab" onClick={() => setEditing('new')} aria-label={t('카드 추가')}><span className="plus" /></button>}
       {editing && <CardEditor card={editing === 'new' ? null : editing} deckId={editing === 'new' ? scope : editing.folderId} folders={folders} close={() => setEditing(null)} />}
     </>
   )
 }
 
-function CardItem({ c, n, settings, showAnswer, folders, showDeck, onEdit, hl = '' }: { hl?: string; c: Card; n: number; settings: Settings; showAnswer: boolean; folders: Folder[]; showDeck: boolean; onEdit: () => void }) {
+function CardItem({ c, n, settings, showAnswer, folders, showDeck, onEdit, hl = '', picked, onPick }: { hl?: string; c: Card; n: number; settings: Settings; showAnswer: boolean; folders: Folder[]; showDeck: boolean; onEdit: () => void; picked?: boolean; onPick?: () => void }) {
   const [expanded, setExpanded] = useState(settings.expandAnswers)
   const [peek, setPeek] = useState(false)
   useEffect(() => setPeek(false), [showAnswer])
   const visible = showAnswer || peek
   const upd = (p: Partial<Card>) => db.cards.update(c.id, { ...p, updatedAt: Date.now() })
   return (
-    <article className={`card ${c.finished ? 'done' : ''}`}>
+    <article className={`card ${c.finished ? 'done' : ''} ${picked ? 'picked' : ''}`}
+      onClickCapture={picked !== undefined ? (e) => { e.stopPropagation(); e.preventDefault(); onPick?.() } : undefined}>
       <div className="card-top">
+        {picked !== undefined && <span className={`check ${picked ? 'on' : ''}`} />}
         {settings.cardNumber && <span className="num">{n}</span>}
         {showDeck && <span className="deck-tag">{folders.find((f) => f.id === c.folderId)?.name}</span>}
         <span className="grow" />

@@ -199,3 +199,15 @@ mark.hl { background: linear-gradient(transparent 12%, #ffe066 12%, #ffe066 92%,
 .study-btns:has(.prev-btn) { grid-template-columns: 64px 1fr 1fr }
 .study-btns .prev-btn { font-size: 1.6em; padding: 10px; color: var(--muted); border-right: 1px solid var(--line) }
 .study-btns .prev-btn:disabled { opacity: .3 }
+
+/* 카드 골라서 외움/외우는 중으로 보내기 */
+.bulk-bar { display: flex; gap: 8px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--line) }
+.bulk-bar button { flex: 1; white-space: nowrap; font-size: .92em }
+.cards.picking .card { cursor: pointer }
+.card.picked { outline: 2px solid var(--accent, #1a2a8c); outline-offset: -2px }
+.cards.picking { padding-bottom: 90px }
+.card-top .check { margin-right: 6px }
+.card-top .check.on::after { content: '✓' }
+.pick-actions { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) }
+.pick-actions button { flex-direction: row; font-size: 15px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface) }
+.pick-actions button.primary { background: var(--accent, #1a2a8c); color: #fff; border-color: transparent }
