@@ -79,6 +79,7 @@ export function Exam({ opts, folders, back }: { opts: ExamOpts; folders: Folder[
   const [ids, setIds] = useState<string[] | null>(null)
   const [i, setI] = useState(0)
   const [shown, setShown] = useState(false)
+  const [hidden, setHidden] = useState(false) // 한 번 본 정답을 다시 가린 상태 (채점은 그대로 가능)
   const [typed, setTyped] = useState('')
   const [marks, setMarks] = useState<Record<string, { ok: boolean; typed: string; ms: number; timeout?: boolean }>>({})
   const [cardLeft, setCardLeft] = useState(opts.perCard)
@@ -123,6 +124,7 @@ export function Exam({ opts, folders, back }: { opts: ExamOpts; folders: Folder[
     setMarks((m) => ({ ...m, [cur.id]: { ok, typed, ms: Date.now() - shownAt, timeout } }))
     setShownAt(Date.now())
     setShown(false)
+    setHidden(false)
     setTyped('')
     if (i + 1 >= ids.length) setFinished(true)
     else setI(i + 1)
@@ -143,8 +145,8 @@ export function Exam({ opts, folders, back }: { opts: ExamOpts; folders: Folder[
         <div className="study-head"><StarButton level={cur.starLevel} onPick={(l) => db.cards.update(cur.id, { starLevel: l, starred: l > 0, updatedAt: Date.now() })} /><span className="grow" /><span className="muted small">{folders.find((f) => f.id === cur.folderId)?.name}</span></div>
         <div className="study-q"><div className="pre">{cur.question}</div><Images names={cur.qImages} /></div>
         {opts.typeAnswer && <div className="pad"><textarea rows={3} placeholder={t('답을 써봐')} value={typed} onChange={(e) => setTyped(e.target.value)} disabled={shown} /></div>}
-        <div className={`study-a ${shown ? '' : 'covered'}`} onClick={() => setShown(true)}>
-          {shown ? <><div className="pre">{cur.answer}</div><Images names={cur.aImages} /></> : <span>{t('정답 확인')}</span>}
+        <div className={`study-a ${shown && !hidden ? '' : 'covered'}`} onClick={() => { if (window.getSelection()?.toString()) return; if (!shown) setShown(true); else setHidden(!hidden) }}>
+          {shown && !hidden ? <><div className="pre">{cur.answer}</div><Images names={cur.aImages} /></> : <span>{t('정답 확인')}</span>}
         </div>
         <div className="study-btns">
           <button className="again" disabled={!shown} onClick={() => grade(false)}>✗ {t('틀림')}</button>

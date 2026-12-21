@@ -981,7 +981,7 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
             <div className="pre side"><span className="grow">{sw ? cur.answer : cur.question}</span><Speak text={sw ? cur.answer : cur.question} /><PlayButton name={sw ? cur.aAudio : cur.qAudio} /></div>
             <Images names={sw ? cur.aImages : cur.qImages} />
           </div>
-          <div className={`study-a ${revealed ? '' : 'covered'}`} onClick={() => setRevealed(true)}>
+          <div className={`study-a ${revealed ? '' : 'covered'}`} onClick={() => { if (!window.getSelection()?.toString()) setRevealed(!revealed) }}>
             {revealed ? (
               <>
                 <div className="pre side"><span className="grow">{sw ? cur.question : cur.answer}</span><Speak text={sw ? cur.question : cur.answer} /><PlayButton name={sw ? cur.qAudio : cur.aAudio} /></div>
