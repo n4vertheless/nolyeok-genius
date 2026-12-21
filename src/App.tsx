@@ -118,6 +118,7 @@ export default function App() {
       {view.name === 'examSetup' && <ExamSetup key={String(view.drill)} drill={view.drill} scope={view.scope} folders={folders} back={() => history.back()} start={(o) => setView({ name: 'exam', opts: o })} />}
       {view.name === 'listen' && <ListenPage scope={view.scope} folders={folders} back={() => history.back()} />}
       {view.name === 'exam' && <Exam opts={view.opts} folders={folders} back={() => history.back()} />}
+      <ScrollTop key={view.name} />
       {view.name === 'archive' && <ArchivePage folders={folders} back={() => history.back()} go={go} />}
       {view.name === 'print' && <PrintPage scope={view.scope} folders={folders} back={() => history.back()} />}
       {drawer && <Drawer folders={folders} close={() => setDrawer(false)} go={(v) => { setDrawer(false); fromDrawer.current = stack.current.length + 1; go(v) }} />}
@@ -758,6 +759,19 @@ export function Highlight({ text, q }: { text: string; q: string }) {
   }
   out.push(text.slice(i))
   return <>{out}</>
+}
+
+/** 길게 내렸을 때 나타나는 맨 위로 가기 버튼 */
+function ScrollTop() {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    const f = () => setOn(window.scrollY > 800)
+    f()
+    window.addEventListener('scroll', f, { passive: true })
+    return () => window.removeEventListener('scroll', f)
+  }, [])
+  if (!on) return null
+  return <button className="to-top" aria-label={t('맨 위로')} title={t('맨 위로')} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}><Icon name="up" size={22} /></button>
 }
 
 export function Speak({ text }: { text: string }) {

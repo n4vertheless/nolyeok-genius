@@ -65,6 +65,7 @@ const en: Record<string, string> = {
   '집중훈련 안내': 'Like a mock exam, but cards you mark Again come back after each round, until every card is Got it. The learned status of your cards does not change.',
   '공부 방식': 'Study mode',
   '일반': 'Normal',
+  '맨 위로': 'Back to top',
   '다시 로그인': 'Sign in again',
   '구글 로그인이 만료됐어. 다시 연결해줘': 'Google sign-in expired. Please connect again',
   '구글 로그인이 필요해': 'Google sign-in needed',

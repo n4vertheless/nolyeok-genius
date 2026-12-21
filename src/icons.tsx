@@ -14,6 +14,7 @@ const P: Record<string, string> = {
   exam: 'M8 4h8 M8 4a1 1 0 0 0-1 1v1h10V5a1 1 0 0 0-1-1 M7 5H6a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 18 5h-1 M8.5 12.5l2 2 4-4.5',
   share: 'M12 15V3.5 M7.5 8L12 3.5 16.5 8 M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13',
   mic: 'M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3z M6 11a6 6 0 0 0 12 0 M12 17v3.5',
+  up: 'M12 19V5 M5.5 11.5L12 5l6.5 6.5',
   search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z M15.5 15.5L20 20',
 }
 export function Icon({ name, size = 22, className = '' }: { name: keyof typeof P | string; size?: number; className?: string }) {
