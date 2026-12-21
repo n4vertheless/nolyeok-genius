@@ -1,5 +1,6 @@
 // Bulk import/export: Excel (A=문제, B=정답, same as memoryjjang.com), CSV/TSV, pasted text, JSON from Claude
 import * as XLSX from 'xlsx'
+import { t } from './i18n'
 import { db, newCard, newFolder, type Card } from './db'
 
 export interface QA {
@@ -160,6 +161,11 @@ export function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
+export const attachSummary = (r: Awaited<ReturnType<typeof attachToCards>>) =>
+  `${t('그림 붙이기')}: ${t('카드')} ${r.matched}${t('장')}, ${t('그림')} ${r.images}${t('개')}` +
+  (r.failed ? `, ${t('못 받은 그림')} ${r.failed}${t('개')}` : '') +
+  (r.missing.length ? `, ${t('못 찾은 카드')} ${r.missing.length}${t('장')}: ${r.missing.slice(0, 3).join(' / ')}` : '')
+
 export const CLAUDE_PROMPT = `아래 내용을 암기 카드로 만들어줘.
 출력은 아래 JSON 하나만, 설명 없이 코드 블록으로.
 {"format":"memocards","version":1,"decks":[{"path":"컬렉션/덱 이름","cards":[{"q":"문제","a":"정답","stars":0}]}]}
@@ -187,6 +193,8 @@ export interface DeckFileCard extends QA {
   aImages?: string[]
 }
 export interface DeckFile {
+  /** "attach": 새 카드를 만들지 않고, 문제가 같은 기존 카드에 그림·별만 붙인다 */
+  mode?: 'attach'
   decks: { path: string; cards: DeckFileCard[] }[]
 }
 
@@ -206,7 +214,7 @@ export function parseDeckFile(text: string, fallbackDeck: string): DeckFile | nu
     aImages: o.aImages ?? o.answerImages,
   })
   if (Array.isArray(data)) return { decks: [{ path: fallbackDeck, cards: data.map((x) => (Array.isArray(x) ? { q: String(x[0]), a: String(x[1] ?? '') } : normCard(x))) }] }
-  if (Array.isArray(data.decks)) return { decks: data.decks.map((d: any) => ({ path: String(d.path ?? d.name ?? d.deck ?? fallbackDeck), cards: (d.cards ?? []).map(normCard) })) }
+  if (Array.isArray(data.decks)) return { mode: data.mode === 'attach' ? 'attach' : undefined, decks: data.decks.map((d: any) => ({ path: String(d.path ?? d.name ?? d.deck ?? fallbackDeck), cards: (d.cards ?? []).map(normCard) })) }
   if (Array.isArray(data.cards)) return { decks: [{ path: String(data.deck ?? data.path ?? fallbackDeck), cards: data.cards.map(normCard) }] }
   return null
 }
@@ -230,11 +238,25 @@ async function folderForPath(path: string): Promise<string> {
   return parent!
 }
 
+async function urlKey(ref: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(ref))
+  return Array.from(new Uint8Array(h).slice(0, 12), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 async function storeImageRef(ref: string): Promise<string | null> {
   try {
-    const blob = await (await fetch(ref)).blob()
-    const ext = blob.type.includes('png') ? 'png' : 'jpg'
-    const name = `${crypto.randomUUID()}-app-${Math.floor(Date.now() / 1000)}.${ext}`
+    // 같은 주소의 그림은 같은 이름 → 두 번 가져와도 중복으로 안 붙음
+    const key = /^https?:/i.test(ref) ? await urlKey(ref) : ''
+    if (key) {
+      const old = await db.images.where('name').startsWith(`url-${key}.`).first()
+      if (old) return old.name
+    }
+    const res = await fetch(ref)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    if (!blob.type.startsWith('image/')) return null
+    const ext = blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : blob.type.includes('gif') ? 'gif' : blob.type.includes('svg') ? 'svg' : 'jpg'
+    const name = key ? `url-${key}.${ext}` : `${crypto.randomUUID()}-app-${Math.floor(Date.now() / 1000)}.${ext}`
     await db.images.put({ name, blob, updatedAt: Date.now() })
     return name
   } catch {
@@ -242,7 +264,50 @@ async function storeImageRef(ref: string): Promise<string | null> {
   }
 }
 
+const norm = (s: string) => s.replace(/^★+\s*/, '').replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** 기존 카드에 그림·별만 붙이기 (문제 글자로 찾음, 새 카드는 안 만듦) */
+export async function attachToCards(f: DeckFile): Promise<{ matched: number; images: number; failed: number; missing: string[] }> {
+  const all = (await db.cards.toArray()).filter((c) => !c.deleted)
+  const folders = (await db.folders.toArray()).filter((x) => !x.deleted)
+  let matched = 0, images = 0, failed = 0
+  const missing: string[] = []
+  for (const d of f.decks) {
+    const deckName = d.path.split('/').map((x) => x.trim()).filter(Boolean).pop()
+    const deckIds = new Set(folders.filter((x) => x.name === deckName && !x.isCollection).map((x) => x.id))
+    for (const c of d.cards) {
+      const key = norm(c.q)
+      const cands = all.filter((x) => norm(x.question) === key)
+      const row = cands.find((x) => deckIds.has(x.folderId)) ?? cands[0]
+      if (!row) { missing.push(c.q); continue }
+      matched++
+      const add = async (refs: string[] | undefined, have: string[], max: number) => {
+        const out: string[] = []
+        for (const r of refs ?? []) {
+          if (have.length + out.length >= max) break
+          const n = await storeImageRef(r)
+          if (!n) { failed++; continue }
+          if (!have.includes(n) && !out.includes(n)) { out.push(n); images++ }
+        }
+        return out
+      }
+      const qi = await add(c.qImages, row.qImages, 3)
+      const ai = await add(c.aImages, row.aImages, 4)
+      const patch: Partial<typeof row> = { updatedAt: Date.now() }
+      if (qi.length) { patch.qImages = [...row.qImages, ...qi]; patch.qRatios = [...row.qRatios, ...qi.map(() => 1)] }
+      if (ai.length) { patch.aImages = [...row.aImages, ...ai]; patch.aRatios = [...row.aRatios, ...ai.map(() => 1)] }
+      if (c.stars != null) { const st = Math.max(0, Math.min(5, Number(c.stars))); patch.starLevel = st; patch.starred = st > 0 }
+      await db.cards.update(row.id, patch)
+    }
+  }
+  return { matched, images, failed, missing }
+}
+
 export async function importDeckFile(f: DeckFile, idPrefix?: string): Promise<{ added: number; skipped: number; decks: number }> {
+  if (f.mode === 'attach') {
+    await attachToCards(f)
+    return { added: 0, skipped: 0, decks: f.decks.length }
+  }
   let added = 0
   let skipped = 0
   for (const d of f.decks) {

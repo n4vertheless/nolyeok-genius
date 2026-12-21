@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { db, deckIdsUnder, getSetting, newFolder, setSetting, type Folder } from './db'
 import { exportMemk, importMemk } from './memk'
-import { addCards, cardsToXlsx, CLAUDE_PROMPT, download, importDeckFile, parseDeckFile, parsePasted, readSheet, type QA } from './bulk'
+import { addCards, attachSummary, attachToCards, cardsToXlsx, CLAUDE_PROMPT, download, importDeckFile, parseDeckFile, parsePasted, readSheet, type QA } from './bulk'
 import { CLIENT_ID_DEFAULT, connectDrive, disconnectDrive, syncNow, useSyncStatus } from './sync'
 import { scopeName, type Scope } from './App'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -124,6 +124,7 @@ export function DataPage({ folders, scope, back, go }: { folders: Folder[]; scop
               if (/\.json$/i.test(f.name)) {
                 const df = parseDeckFile(await f.text(), newName.trim() || f.name.replace(/\.\w+$/, ''))
                 if (!df) throw new Error('JSON')
+                if (df.mode === 'attach') return attachSummary(await attachToCards(df))
                 const r = await importDeckFile(df)
                 return `${t('덱')} ${r.decks}, ${t('카드')} ${r.added}${t('장 추가')}`
               }
@@ -144,6 +145,11 @@ export function DataPage({ folders, scope, back, go }: { folders: Folder[]; scop
           )}
           <div className="btns">
             <button className="primary" disabled={!preview.length} onClick={() => run(async () => {
+              if (deckFile?.mode === 'attach') {
+                const r = await attachToCards(deckFile)
+                setPaste('')
+                return attachSummary(r)
+              }
               if (deckFile && (deckFile.decks.length > 1 || pasteJson.includes('"path"') || pasteJson.includes('"deck"'))) {
                 const r = await importDeckFile(deckFile)
                 setPaste('')
