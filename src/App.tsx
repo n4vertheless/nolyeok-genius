@@ -660,6 +660,7 @@ function DeckPage({ scope, folders, go, back, settings, search }: { search?: boo
 
   return (
     <>
+      <div className="deck-top">
       <header className="bar">
         <button className="icon-btn" onClick={back} aria-label={t('뒤로')}>←</button>
         <h1 className="grow ellipsis">{scopeName(scope, folders)}</h1>
@@ -688,6 +689,7 @@ function DeckPage({ scope, folders, go, back, settings, search }: { search?: boo
           </button>
         </div>
       )}
+      </div>
       <main className={`cards ${pick ? 'picking' : ''}`} ref={listRef}>
         {cards === undefined && <p className="empty">{t('불러오는 중…')}</p>}
         {shown.slice(0, limit).map((c, i) => (
