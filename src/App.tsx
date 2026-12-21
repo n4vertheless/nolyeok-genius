@@ -905,6 +905,7 @@ export interface StudyOpts {
   answer: 'hide' | 'show'
   timer: number // seconds, 0 = off
   starMin: number // 0 = any
+  drill?: boolean // 집중훈련: 다시 암기한 카드만 다음 회독에, 전부 완료할 때까지 (카드 외움 상태는 안 바뀜)
 }
 
 function StudySetup({ scope, filter, starMin, folders, back, start }: { scope: Scope; filter: Filter; starMin?: number; folders: Folder[]; back: () => void; start: (o: StudyOpts) => void }) {
@@ -921,6 +922,8 @@ function StudySetup({ scope, filter, starMin, folders, back, start }: { scope: S
       <header className="bar"><button className="icon-btn" onClick={back}>←</button><h1 className="grow">{t('공부')}</h1></header>
       <main className="list">
         {row(t('덱 선택'), sel('scope', [['all', t('모든 카드')], ['starred', t('별표 카드')], ...folders.map((f) => [f.id, (f.isCollection ? '📁 ' : '') + f.name] as [string, string])]))}
+        {row(t('공부 방식'), sel('drill', [[false, t('일반')], [true, t('집중훈련 (다 외울 때까지)')]]))}
+        {o.drill && <p className="muted small pad-x">{t('집중훈련 안내')}</p>}
         {row(t('카드 상태'), sel('status', [['learning', t('외우는 중')], ['learned', t('외움')], ['all', t('둘 다')]]))}
         {row(t('별표'), sel('starMin', [[0, t('상관없음')], [1, t('★1개 이상')], [2, t('★2개 이상')], [3, t('★3개 이상')], [4, t('★4개 이상')], [5, t('★5개')]]))}
         {row(t('카드 순서'), sel('order', [['random', t('랜덤')], ['sequential', t('순서대로')]]))}
@@ -948,13 +951,23 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
   const drag = useRef<{ x: number; y: number; on: boolean; id: number } | null>(null)
   const swiped = useRef(false)
   // 지나간 카드 기록 (오른쪽으로 밀면 되돌아감)
-  const [hist, setHist] = useState<{ item: { id: string; swap: boolean }; known: boolean | null }[]>([])
+  const [hist, setHist] = useState<{ item: { id: string; swap: boolean }; known: boolean | null; snap?: DrillSnap }[]>([])
+  // 집중훈련 상태
+  type Item = { id: string; swap: boolean }
+  type DrillSnap = { queue: Item[]; again: Item[]; done: string[]; seen: Record<string, number>; round: number; total: number }
+  const [round, setRound] = useState(1)
+  const [again, setAgain] = useState<Item[]>([])
+  const [doneIds, setDoneIds] = useState<string[]>([])
+  const [seen, setSeen] = useState<Record<string, number>>({})
+  const [allCount, setAllCount] = useState(0)
+  const nextRef = useRef<(known: boolean) => void>(() => {})
   useEffect(() => {
     if (cards && queue === null) {
       let list = cards.filter((c) => (opts.status === 'all' || (opts.status === 'learned') === c.finished) && c.starLevel >= opts.starMin)
       if (opts.order === 'random') list = shuffle(list)
       setQueue(list.map((c) => ({ id: c.id, swap: opts.swap === 'swap' || (opts.swap === 'random' && Math.random() < 0.5) })))
       setTotal(list.length)
+      setAllCount(list.length)
     }
   }, [cards])
   const byId = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards])
@@ -971,6 +984,7 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
     const t = setInterval(() => setLeft((l) => {
       if (l <= 1) {
         clearInterval(t)
+        if (opts.drill) { setTimeout(() => nextRef.current(false)); return 0 } // 집중훈련: 시간 초과 = 다시 암기
         setQueue((qq) => { if (qq?.[0]) setHist((h) => [...h.slice(-99), { item: qq[0], known: null }]); return qq!.slice(1) })
         setRevealed(opts.answer === 'show')
         return 0
@@ -982,16 +996,38 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
   if (!queue || !cards) return <p className="empty">{t('불러오는 중…')}</p>
   const next = (known: boolean) => {
     if (!cur) return
+    if (opts.drill) {
+      const snap: DrillSnap = { queue, again, done: doneIds, seen, round, total }
+      setHist((h) => [...h.slice(-99), { item: queue[0], known, snap }])
+      setSeen({ ...seen, [cur.id]: (seen[cur.id] ?? 0) + 1 })
+      const nextAgain = known ? again : [...again, queue[0]]
+      if (known) setDoneIds([...doneIds, cur.id])
+      setRevealed(opts.answer === 'show')
+      if (queue.length > 1) { setAgain(nextAgain); setQueue(queue.slice(1)); return }
+      // 한 회독 끝: 다시 암기한 카드만 다음 회독으로
+      const nq = opts.order === 'random' ? shuffle(nextAgain) : nextAgain
+      setAgain([])
+      setQueue(nq)
+      if (nq.length) { setRound(round + 1); setTotal(nq.length) }
+      return
+    }
     if (known !== cur.finished) db.cards.update(cur.id, { finished: known, updatedAt: Date.now() })
     setDone((d) => (known ? { ...d, known: d.known + 1 } : { ...d, again: d.again + 1 }))
     setHist((h) => [...h.slice(-99), { item: queue[0], known }])
     setQueue((qq) => qq!.slice(1))
     setRevealed(opts.answer === 'show')
   }
+  nextRef.current = next
   const prev = () => {
     const last = hist[hist.length - 1]
     if (!last) return false
     setHist(hist.slice(0, -1))
+    if (last.snap) {
+      const z = last.snap
+      setQueue(z.queue); setAgain(z.again); setDoneIds(z.done); setSeen(z.seen); setRound(z.round); setTotal(z.total)
+      setRevealed(opts.answer === 'show')
+      return true
+    }
     if (last.known !== null) setDone((d) => (last.known ? { ...d, known: d.known - 1 } : { ...d, again: d.again - 1 }))
     setQueue((qq) => [last.item, ...(qq ?? [])])
     setRevealed(opts.answer === 'show')
@@ -1010,10 +1046,11 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
         <main className="study">
           <div className="progress">
             <div className="track"><div style={{ width: `${(pos / Math.max(total, 1)) * 100}%` }} /></div>
-            <span className="muted">{opts.status === 'learned' ? t('외움') : opts.status === 'all' ? t('전체') : t('외우는 중')} {pos}/{total}</span>
+            <span className="muted">{opts.drill ? `${round}${t('회독')} · ${t('완료')} ${doneIds.length}/${allCount} · ` : opts.status === 'learned' ? `${t('외움')} ` : opts.status === 'all' ? `${t('전체')} ` : `${t('외우는 중')} `}{pos}/{total}</span>
           </div>
           <div className="study-head">
             <StarButton level={cur.starLevel} onPick={(l) => db.cards.update(cur.id, { starLevel: l, starred: l > 0, updatedAt: Date.now() })} />
+            {opts.drill && (seen[cur.id] ?? 0) > 0 && <span className="drill-badge">{(seen[cur.id] ?? 0) + 1}{t('번째 보는 중')}</span>}
             <span className="grow" />
             {opts.timer > 0 && <button className="icon-btn sm timer" onClick={() => setPaused(!paused)} title={t('타이머 일시정지')}>{paused ? '▶' : '⏸'} {left}s</button>}
             <button className="icon-btn sm" onClick={() => setMenu(!menu)}>⋮</button>
@@ -1067,7 +1104,7 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
           >
           {(dx || fly) && !enter ? (
             <div className={`swipe-label ${(fly || dx) > 0 ? 'known' : 'again'}`} style={{ opacity: fly ? 1 : Math.min(1, Math.abs(dx) / 110) * ((fly || dx) > 0 && !hist.length ? 0.3 : 1) }}>
-              {(fly || dx) > 0 ? (hist.length ? `${t('이전 카드')} ›` : t('처음 카드')) : `‹ ${t('다시 공부')}`}
+              {(fly || dx) > 0 ? (hist.length ? `${t('이전 카드')} ›` : t('처음 카드')) : `‹ ${opts.drill ? t('다시 암기') : t('다시 공부')}`}
             </div>
           ) : null}
           <div className="study-q">
@@ -1087,14 +1124,21 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
           </div>
           <div className="study-btns">
             <button className="prev-btn" disabled={!hist.length} onClick={prev} title={t('이전 카드')}>‹</button>
-            <button className="again" onClick={() => next(false)}>{t('다시 공부')}</button>
-            <button className="known" onClick={() => next(true)}>{t('외웠어')}</button>
+            <button className="again" onClick={() => next(false)}>{opts.drill ? t('다시 암기') : t('다시 공부')}</button>
+            <button className="known" onClick={() => next(true)}>{opts.drill ? t('암기 완료') : t('외웠어')}</button>
           </div>
         </main>
       ) : (
         <main className="empty">
           <h2>{t('다 끝났어!')}</h2>
-          <p>{t('외움')} {done.known} {t('· 다시 공부')} {done.again}</p>
+          {opts.drill ? (
+            <>
+              <p>{round}{t('회독')} · {t('한 번에 완료')} {Object.values(seen).filter((n) => n === 1).length} · {t('다시 본 카드')} {Object.values(seen).filter((n) => n > 1).length}</p>
+              {Object.keys(seen).filter((id) => seen[id] > 1).sort((a, b) => seen[b] - seen[a]).slice(0, 10).map((id) => (
+                <div className="p-card left" key={id}><div className="small muted">{seen[id]}{t('번 봄')}</div><div className="pre">{byId.get(id)?.question}</div></div>
+              ))}
+            </>
+          ) : <p>{t('외움')} {done.known} {t('· 다시 공부')} {done.again}</p>}
           <button className="primary" onClick={back}>{t('돌아가기')}</button>
         </main>
       )}
