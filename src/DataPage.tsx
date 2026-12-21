@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { db, deckIdsUnder, getSetting, newFolder, setSetting, type Folder } from './db'
 import { exportMemk, importMemk } from './memk'
 import { addCards, attachSummary, attachToCards, cardsToXlsx, CLAUDE_PROMPT, download, importDeckFile, parseDeckFile, parsePasted, readSheet, type QA } from './bulk'
@@ -10,14 +10,23 @@ import { t } from './i18n'
 export function DataPage({ folders, scope, back, go }: { folders: Folder[]; scope?: Scope; back: () => void; go: (v: any) => void }) {
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  // 끝나면 화면 아래에 잠깐 뜨는 알림 (위쪽 안내문은 스크롤하면 안 보여서)
+  const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null)
+  const toastTimer = useRef<number>(0)
+  const showToast = (text: string, ok: boolean) => {
+    setToast({ text, ok })
+    clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 6000)
+  }
   const run = async (f: () => Promise<string | void>) => {
     setBusy(true)
     setMsg('')
     try {
       const r = await f()
-      if (r) setMsg(r)
+      if (r) { setMsg(r); showToast(r, true) }
     } catch (e) {
       setMsg(`${t('오류')}: ${(e as Error).message}`)
+      showToast(`${t('오류')}: ${(e as Error).message}`, false)
     } finally {
       setBusy(false)
     }
@@ -131,7 +140,7 @@ export function DataPage({ folders, scope, back, go }: { folders: Folder[]; scop
               const rows = await readSheet(f)
               const id = await resolveTarget(f.name.replace(/\.\w+$/, ''))
               const r = await addCards(id, rows)
-              return `${t('카드')} ${r.added}${t('장 추가')}` + (r.skipped ? `, ${t('중복')} ${r.skipped}${t('장 건너뜀')}` : '')
+              return `${(await db.folders.get(id))?.name ?? ''} · ${t('카드')} ${r.added}${t('장 추가')}` + (r.skipped ? `, ${t('중복')} ${r.skipped}${t('장 건너뜀')}` : '')
             }))}>📊 {t('엑셀/CSV/JSON/텍스트 파일')}</button>
           </div>
           <label>{t('붙여넣기 (Claude가 만든 JSON, 표, 탭 구분 모두 가능)')}
@@ -158,7 +167,7 @@ export function DataPage({ folders, scope, back, go }: { folders: Folder[]; scop
               const id = await resolveTarget(t('붙여넣은 카드'))
               const r = await addCards(id, preview)
               setPaste('')
-              return `${t('카드')} ${r.added}${t('장 추가')}` + (r.skipped ? `, ${t('중복')} ${r.skipped}${t('장 건너뜀')}` : '')
+              return `${(await db.folders.get(id))?.name ?? ''} · ${t('카드')} ${r.added}${t('장 추가')}` + (r.skipped ? `, ${t('중복')} ${r.skipped}${t('장 건너뜀')}` : '')
             })}>{t('카드 추가')}</button>
             <button onClick={() => { navigator.clipboard.writeText(CLAUDE_PROMPT); setMsg(t('Claude용 요청문을 복사했어. Claude에 붙여넣고 내용을 이어 붙이면 돼.')) }}>📋 {t('Claude 요청문 복사')}</button>
           </div>
@@ -177,6 +186,7 @@ export function DataPage({ folders, scope, back, go }: { folders: Folder[]; scop
           <button onClick={() => go({ name: 'print', scope: exportScope })}>📄 PDF</button>
         </div>
       </main>
+      {toast && <div className={`toast ${toast.ok ? 'ok' : 'err'}`} role="status" onClick={() => setToast(null)}>{toast.ok ? '✓ ' : '⚠ '}{toast.text}</div>}
     </>
   )
 }

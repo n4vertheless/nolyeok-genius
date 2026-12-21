@@ -223,3 +223,6 @@ mark.hl { background: linear-gradient(transparent 12%, #ffe066 12%, #ffe066 92%,
 /* 덱 화면: 제목줄 + 탭 + 검색줄을 한 덩어리로 위에 고정 */
 .deck-top { position: sticky; top: 0; z-index: 5 }
 .deck-top .bar, .deck-top .tabs { position: static }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: min(560px, 92vw); padding: 12px 18px; border-radius: 12px; color: #fff; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); z-index: 30; animation: toast-in .2s ease-out }
+.toast.ok { background: #2e7d4f } .toast.err { background: #c62828 }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px) } }
