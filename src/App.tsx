@@ -912,6 +912,11 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
   const [menu, setMenu] = useState(false)
   const [done, setDone] = useState({ known: 0, again: 0 })
   const [left, setLeft] = useState(opts.timer)
+  // 틴더처럼 좌우로 밀기: 왼쪽 = 다시 공부, 오른쪽 = 외웠어
+  const [dx, setDx] = useState(0)
+  const [fly, setFly] = useState(0)
+  const drag = useRef<{ x: number; y: number; on: boolean; id: number } | null>(null)
+  const swiped = useRef(false)
   useEffect(() => {
     if (cards && queue === null) {
       let list = cards.filter((c) => (opts.status === 'all' || (opts.status === 'learned') === c.finished) && c.starLevel >= opts.starMin)
@@ -977,6 +982,47 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
               </div>
             )}
           </div>
+          <div
+            className={`swipe-card ${fly ? 'fly' : dx ? '' : 'rest'}`}
+            style={{ transform: `translateX(${fly ? fly * 120 : (dx / window.innerWidth) * 100}vw) rotate(${(fly ? fly * 120 : (dx / window.innerWidth) * 100) / 14}deg)` }}
+            onPointerDown={(e) => {
+              if (fly || (e.target as HTMLElement).closest('button, .zoom, a')) return
+              drag.current = { x: e.clientX, y: e.clientY, on: false, id: e.pointerId }
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current
+              if (!d || d.id !== e.pointerId) return
+              const mx = e.clientX - d.x, my = e.clientY - d.y
+              if (!d.on) {
+                if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { drag.current = null; return }
+                if (Math.abs(mx) < 10) return
+                d.on = true
+                ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+                window.getSelection()?.removeAllRanges()
+              }
+              setDx(mx)
+            }}
+            onPointerUp={(e) => {
+              const d = drag.current
+              drag.current = null
+              if (!d?.on) return
+              swiped.current = true
+              setTimeout(() => (swiped.current = false), 50)
+              const mx = e.clientX - d.x
+              const limit = Math.min(110, window.innerWidth * 0.28)
+              if (Math.abs(mx) < limit) { setDx(0); return }
+              const dir = mx > 0 ? 1 : -1
+              setFly(dir)
+              setTimeout(() => { next(dir > 0); setFly(0); setDx(0) }, 200)
+            }}
+            onPointerCancel={() => { drag.current = null; setDx(0) }}
+            onClickCapture={(e) => { if (swiped.current) { e.stopPropagation(); e.preventDefault() } }}
+          >
+          {(dx || fly) ? (
+            <div className={`swipe-label ${(fly || dx) > 0 ? 'known' : 'again'}`} style={{ opacity: fly ? 1 : Math.min(1, Math.abs(dx) / 110) }}>
+              {(fly || dx) > 0 ? t('외웠어') : t('다시 공부')}
+            </div>
+          ) : null}
           <div className="study-q">
             <div className="pre side"><span className="grow">{sw ? cur.answer : cur.question}</span><Speak text={sw ? cur.answer : cur.question} /><PlayButton name={sw ? cur.aAudio : cur.qAudio} /></div>
             <Images names={sw ? cur.aImages : cur.qImages} />
@@ -990,6 +1036,7 @@ function Study({ opts, folders, back, edit }: { opts: StudyOpts; folders: Folder
             ) : (
               <span>{t('정답')}</span>
             )}
+          </div>
           </div>
           <div className="study-btns">
             <button className="again" onClick={() => next(false)}>{t('다시 공부')}</button>
