@@ -20,7 +20,7 @@ export type Scope = 'all' | 'starred' | string
 type Filter = 'all' | 'learning' | 'learned'
 type View =
   | { name: 'home' }
-  | { name: 'deck'; scope: Scope; search?: boolean }
+  | { name: 'deck'; scope: Scope; search?: boolean; focus?: string }
   | { name: 'studySetup'; scope: Scope; filter: Filter; starMin?: number }
   | { name: 'study'; opts: StudyOpts }
   | { name: 'settings' }
@@ -85,7 +85,12 @@ export default function App() {
   const goRef = useRef(go)
   goRef.current = go
   useEffect(() => {
-    const f = (e: Event) => goRef.current({ name: 'card', id: (e as CustomEvent<string>).detail })
+    // 그 카드가 든 덱 화면을 열고 카드 위치로 내려간다 (못 찾으면 카드 한 장 화면)
+    const f = async (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      const c = await db.cards.get(id)
+      goRef.current(c && !c.deleted ? { name: 'deck', scope: c.folderId, focus: id } : { name: 'card', id })
+    }
     window.addEventListener('open-card', f)
     return () => window.removeEventListener('open-card', f)
   }, [])
@@ -117,7 +122,7 @@ export default function App() {
     <div className="app">
       {view.name === 'home' && <Home folders={folders} go={go} openDrawer={() => setDrawer(true)} settings={settings} />}
       {view.name === 'card' && <CardPage key={view.id} id={view.id} folders={folders} settings={settings} go={go} back={() => history.back()} />}
-      {view.name === 'deck' && <DeckPage key={view.scope} search={view.search} scope={view.scope} folders={folders} go={go} back={() => history.back()} settings={settings} />}
+      {view.name === 'deck' && <DeckPage key={view.scope + (view.focus ?? '')} focus={view.focus} search={view.search} scope={view.scope} folders={folders} go={go} back={() => history.back()} settings={settings} />}
       {view.name === 'studySetup' && <StudySetup scope={view.scope} filter={view.filter} starMin={view.starMin} folders={folders} back={() => history.back()} start={(o) => { setView({ name: 'study', opts: o }) }} />}
       {view.name === 'study' && <Study opts={view.opts} folders={folders} back={() => history.back()} edit={(c) => setEditCard(c)} />}
       {editCard && <CardEditor card={editCard} deckId={editCard.folderId} folders={folders} close={() => setEditCard(null)} />}
@@ -614,7 +619,7 @@ function Drawer({ folders, close, go }: { folders: Folder[]; close: () => void; 
 
 /* ---------------- Deck / card list ---------------- */
 
-function DeckPage({ scope, folders, go, back, settings, search }: { search?: boolean; scope: Scope; folders: Folder[]; go: (v: View) => void; back: () => void; settings: Settings }) {
+function DeckPage({ scope, folders, go, back, settings, search, focus }: { focus?: string; search?: boolean; scope: Scope; folders: Folder[]; go: (v: View) => void; back: () => void; settings: Settings }) {
   const cards = useScopeCards(scope, folders)
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
@@ -635,8 +640,18 @@ function DeckPage({ scope, folders, go, back, settings, search }: { search?: boo
     )
   }, [cards, filter, q, starMin])
 
+  // 알림에서 온 카드: 목록에서 그 위치로 내려가고 잠깐 강조
+  const focused = useRef(false)
   useEffect(() => {
-    if (!settings.rememberPosition || !cards) return
+    if (!focus || !cards || focused.current) return
+    const idx = shown.findIndex((c) => c.id === focus)
+    if (idx < 0) return
+    focused.current = true
+    setLimit((l) => Math.max(l, idx + 30))
+    setTimeout(() => document.querySelector(`[data-cid="${focus}"]`)?.scrollIntoView({ block: 'center' }), 80)
+  }, [focus, cards, shown])
+  useEffect(() => {
+    if (focus || !settings.rememberPosition || !cards) return
     const y = Number(localStorage.getItem(posKey) ?? 0)
     if (y) {
       setLimit(10000)
@@ -703,7 +718,7 @@ function DeckPage({ scope, folders, go, back, settings, search }: { search?: boo
       <main className={`cards ${pick ? 'picking' : ''}`} ref={listRef}>
         {cards === undefined && <p className="empty">{t('불러오는 중…')}</p>}
         {shown.slice(0, limit).map((c, i) => (
-          <CardItem key={c.id} c={c} n={i + 1} settings={settings} hl={q.trim()} showAnswer={showAll || !!q.trim()} folders={folders} showDeck={!isDeck} onEdit={() => setEditing(c)}
+          <CardItem key={c.id} flash={c.id === focus} c={c} n={i + 1} settings={settings} hl={q.trim()} showAnswer={showAll || !!q.trim()} folders={folders} showDeck={!isDeck} onEdit={() => setEditing(c)}
             picked={pick ? pick.has(c.id) : undefined}
             onPick={() => setPick((p) => { const n = new Set(p); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })} />
         ))}
@@ -721,14 +736,14 @@ function DeckPage({ scope, folders, go, back, settings, search }: { search?: boo
   )
 }
 
-function CardItem({ c, n, settings, showAnswer, folders, showDeck, onEdit, hl = '', picked, onPick }: { hl?: string; c: Card; n: number; settings: Settings; showAnswer: boolean; folders: Folder[]; showDeck: boolean; onEdit: () => void; picked?: boolean; onPick?: () => void }) {
+function CardItem({ c, n, settings, showAnswer, folders, showDeck, onEdit, hl = '', picked, onPick, flash }: { flash?: boolean; hl?: string; c: Card; n: number; settings: Settings; showAnswer: boolean; folders: Folder[]; showDeck: boolean; onEdit: () => void; picked?: boolean; onPick?: () => void }) {
   const [expanded, setExpanded] = useState(settings.expandAnswers)
   const [peek, setPeek] = useState(false)
   useEffect(() => setPeek(false), [showAnswer])
   const visible = showAnswer || peek
   const upd = (p: Partial<Card>) => db.cards.update(c.id, { ...p, updatedAt: Date.now() })
   return (
-    <article className={`card ${c.finished ? 'done' : ''} ${picked ? 'picked' : ''}`}
+    <article data-cid={c.id} className={`card ${c.finished ? 'done' : ''} ${picked ? 'picked' : ''} ${flash ? 'flash' : ''}`}
       onClickCapture={picked !== undefined ? (e) => { e.stopPropagation(); e.preventDefault(); onPick?.() } : undefined}>
       <div className="card-top">
         {picked !== undefined && <span className={`check ${picked ? 'on' : ''}`} />}
