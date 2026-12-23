@@ -15,6 +15,23 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "Review")
 public class ReviewPlugin extends Plugin {
+    private static ReviewPlugin instance;
+
+    @Override
+    public void load() { instance = this; }
+
+    /** 앱이 켜져 있을 때 알림을 누르면 웹 쪽에 알린다 */
+    static void emitOpenCard() {
+        if (instance != null) instance.notifyListeners("openCard", new JSObject(), true);
+    }
+
+    @PluginMethod
+    public void takeOpenCard(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("id", MainActivity.pendingCard);
+        MainActivity.pendingCard = null;
+        call.resolve(r);
+    }
 
     @PluginMethod
     public void configure(PluginCall call) {

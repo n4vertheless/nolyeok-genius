@@ -32,6 +32,7 @@ type View =
   | { name: 'listen'; scope: Scope }
   | { name: 'exam'; opts: ExamOpts }
   | { name: 'archive' }
+  | { name: 'card'; id: string }
 
 export function useFolders() {
   return useLiveQuery(async () => (await db.folders.toArray()).filter((f) => !f.deleted), [], [] as Folder[])
@@ -80,6 +81,14 @@ export default function App() {
       setDrawer(true)
     }
   }
+  // 알림을 누르면 그 카드 화면으로 이동
+  const goRef = useRef(go)
+  goRef.current = go
+  useEffect(() => {
+    const f = (e: Event) => goRef.current({ name: 'card', id: (e as CustomEvent<string>).detail })
+    window.addEventListener('open-card', f)
+    return () => window.removeEventListener('open-card', f)
+  }, [])
   useEffect(() => {
     const onPop = () => back()
     window.addEventListener('popstate', onPop)
@@ -107,6 +116,7 @@ export default function App() {
   return (
     <div className="app">
       {view.name === 'home' && <Home folders={folders} go={go} openDrawer={() => setDrawer(true)} settings={settings} />}
+      {view.name === 'card' && <CardPage key={view.id} id={view.id} folders={folders} settings={settings} go={go} back={() => history.back()} />}
       {view.name === 'deck' && <DeckPage key={view.scope} search={view.search} scope={view.scope} folders={folders} go={go} back={() => history.back()} settings={settings} />}
       {view.name === 'studySetup' && <StudySetup scope={view.scope} filter={view.filter} starMin={view.starMin} folders={folders} back={() => history.back()} start={(o) => { setView({ name: 'study', opts: o }) }} />}
       {view.name === 'study' && <Study opts={view.opts} folders={folders} back={() => history.back()} edit={(c) => setEditCard(c)} />}
@@ -761,6 +771,32 @@ export function Highlight({ text, q }: { text: string; q: string }) {
   }
   out.push(text.slice(i))
   return <>{out}</>
+}
+
+/** 알림에서 연 카드 한 장 (정답은 가려진 채로 시작) */
+function CardPage({ id, folders, settings, go, back }: { id: string; folders: Folder[]; settings: Settings; go: (v: View) => void; back: () => void }) {
+  const card = useLiveQuery(async () => (await db.cards.get(id)) ?? null, [id])
+  const [editing, setEditing] = useState(false)
+  const deck = card ? folders.find((f) => f.id === card.folderId) : undefined
+  return (
+    <>
+      <header className="bar">
+        <button className="icon-btn" onClick={back} aria-label={t('뒤로')}>←</button>
+        <h1 className="grow ellipsis">{deck?.name ?? t('카드')}</h1>
+      </header>
+      <main className="cards">
+        {card === undefined && <p className="empty">{t('불러오는 중…')}</p>}
+        {(card === null || card?.deleted) && <p className="empty">{t('이 카드를 찾을 수 없어. 지워졌거나 아직 동기화 전일 수 있어.')}</p>}
+        {card && !card.deleted && (
+          <>
+            <CardItem c={card} n={1} settings={{ ...settings, cardNumber: false, expandAnswers: true }} showAnswer={false} folders={folders} showDeck={false} onEdit={() => setEditing(true)} />
+            {deck && <div className="pad"><button className="wide" onClick={() => go({ name: 'deck', scope: deck.id })}>{t('이 덱 열기')} ›</button></div>}
+          </>
+        )}
+      </main>
+      {editing && card && <CardEditor card={card} deckId={card.folderId} folders={folders} close={() => setEditing(false)} />}
+    </>
+  )
 }
 
 /** 길게 내렸을 때 나타나는 맨 위로 가기 버튼 */

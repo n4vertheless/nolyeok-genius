@@ -40,7 +40,9 @@ public class NotifyReceiver extends BroadcastReceiver {
             if (!sound) n.setSound(null, null);
             nm.createNotificationChannel(n);
         }
-        PendingIntent open = PendingIntent.getActivity(c, 1, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        // 알림을 누르면 앱에서 이 카드를 바로 연다
+        Intent oi = new Intent(c, MainActivity.class).putExtra("openCard", k.id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent open = PendingIntent.getActivity(c, 1, oi, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent li = new Intent(c, NotifyReceiver.class).setAction("learned").putExtra("id", k.id);
         PendingIntent learned = PendingIntent.getBroadcast(c, 2, li, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, ch)

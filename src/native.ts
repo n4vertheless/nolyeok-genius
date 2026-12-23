@@ -15,6 +15,8 @@ interface ReviewPlugin {
   takeActions(): Promise<{ actions: string }>
   hasOverlayPermission(): Promise<{ granted: boolean }>
   requestOverlayPermission(): Promise<void>
+  takeOpenCard(): Promise<{ id?: string | null }>
+  addListener(ev: 'openCard', cb: () => void): Promise<{ remove: () => void }>
 }
 const Review = registerPlugin<ReviewPlugin>('Review')
 export const isNative = () => Capacitor.isNativePlatform()
@@ -68,11 +70,20 @@ async function applyActions() {
   }
 }
 
+/** 알림을 눌러 열린 카드: 앱 화면이 이 이벤트를 받아 그 카드로 이동한다 */
+export const openCardEvent = (id: string) => window.dispatchEvent(new CustomEvent('open-card', { detail: id }))
+async function checkOpenCard() {
+  const r = await Review.takeOpenCard().catch(() => null)
+  if (r?.id) openCardEvent(r.id)
+}
+
 export function startNativeBridge() {
   if (!isNative()) return
+  void checkOpenCard()
+  void Review.addListener('openCard', () => void checkOpenCard())
   applyActions().then(refreshAll)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') applyActions()
+    if (document.visibilityState === 'visible') { applyActions(); void checkOpenCard() }
     else refreshAll()
   })
 }
@@ -96,7 +107,8 @@ export function startWebNotifications() {
     const pool = await buildPool(p)
     if (!pool.length) return
     const c = pool[Math.floor(Math.random() * pool.length)]
-    new Notification(c.question.slice(0, 120), { body: c.answer.slice(0, 200), icon: './favicon.png', silent: !p.sound, tag: 'card' })
+    const n = new Notification(c.question.slice(0, 120), { body: c.answer.slice(0, 200), icon: './favicon.png', silent: !p.sound, tag: 'card' })
+    n.onclick = () => { window.focus(); openCardEvent(c.id); n.close() }
   }
   setInterval(tick, 20000)
 }

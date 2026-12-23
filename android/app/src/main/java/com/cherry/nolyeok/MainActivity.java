@@ -6,6 +6,7 @@ import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,12 +16,31 @@ import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    /** 알림에서 눌러서 열 카드 id (웹 쪽이 takeOpenCard로 가져가면 비움) */
+    static String pendingCard = null;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ReviewPlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
         super.onCreate(savedInstanceState);
         keepContentOutOfSystemBars();
+        takeCardFrom(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (takeCardFrom(intent)) ReviewPlugin.emitOpenCard();
+    }
+
+    private boolean takeCardFrom(Intent intent) {
+        String id = intent == null ? null : intent.getStringExtra("openCard");
+        if (id == null) return false;
+        pendingCard = id;
+        intent.removeExtra("openCard");
+        return true;
     }
 
     /** 앱 화면이 상태바·내비게이션 바 밑으로 들어가지 않게 그만큼 띄우고, 그 자리는 색으로 칠한다 */

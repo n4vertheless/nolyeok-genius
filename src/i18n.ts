@@ -66,6 +66,8 @@ const en: Record<string, string> = {
   '공부 방식': 'Study mode',
   '일반': 'Normal',
   '맨 위로': 'Back to top',
+  '이 카드를 찾을 수 없어. 지워졌거나 아직 동기화 전일 수 있어.': 'Card not found. It may have been deleted or not synced yet.',
+  '이 덱 열기': 'Open this deck',
   '다시 로그인': 'Sign in again',
   '구글 로그인이 만료됐어. 다시 연결해줘': 'Google sign-in expired. Please connect again',
   '구글 로그인이 필요해': 'Google sign-in needed',
